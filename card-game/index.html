@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>雪山大冒险 · 卡牌对决</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"PingFang SC","Microsoft YaHei",sans-serif;background:linear-gradient(180deg,#0b2239,#16456e 55%,#dfeef7);min-height:100vh;color:#fff;padding:16px}
+.wrap{max-width:960px;margin:0 auto}
+h1{text-align:center;font-size:30px;letter-spacing:2px;text-shadow:0 2px 8px rgba(0,0,0,.5)}
+.sub{text-align:center;opacity:.85;margin:6px 0 14px;font-size:14px}
+.arena{display:flex;gap:16px;justify-content:space-between;flex-wrap:wrap}
+.fighter{flex:1;min-width:260px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.35);border-radius:16px;padding:16px;backdrop-filter:blur(4px)}
+.fighter.face{font-size:64px;text-align:center;line-height:1.2;transition:transform.15s}
+.fighter.hit.face{transform:translateX(8px) rotate(4deg)}
+.fighter.name{text-align:center;font-size:20px;font-weight:700}
+.bar{height:18px;background:rgba(0,0,0,.4);border-radius:9px;overflow:hidden;margin:10px 0 4px}
+.bar>i{display:block;height:100%;background:linear-gradient(90deg,#ff5a5a,#ffb35a);transition:width.4s}
+.bar.mp>i{background:linear-gradient(90deg,#3aa0ff,#7ee0ff)}
+.stats{display:flex;justify-content:space-between;font-size:14px}
+.intent{text-align:center;margin-top:8px;background:rgba(0,0,0,.3);border-radius:8px;padding:6px;font-size:14px}
+.mid{align-self:center;text-align:center;font-size:15px;min-width:120px}
+.mid.round{font-size:22px;font-weight:800}
+button{background:#ffb020;border:none;border-radius:10px;padding:10px 20px;font-size:16px;font-weight:700;cursor:pointer;color:#4a2c00;box-shadow:0 3px 0 #c47f00}
+button:active{transform:translateY(2px);box-shadow:none}
+button:disabled{opacity:.45;cursor:not-allowed}
+.hand{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:18px;min-height:190px}
+.card{width:150px;height:200px;border-radius:14px;padding:12px;cursor:pointer;color:#223;position:relative;transition:transform.15s,box-shadow.15s;border:3px solid rgba(255,255,255,.7)}
+.card:hover{transform:translateY(-12px) scale(1.04);box-shadow:0 14px 28px rgba(0,0,0,.45)}
+.card.unplayable{filter:grayscale(.8) brightness(.75);cursor:not-allowed}
+.card.unplayable:hover{transform:none}
+.card.cost{position:absolute;top:-10px;left:-10px;width:36px;height:36px;border-radius:50%;background:#2470d8;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;border:3px solid #fff;font-size:18px}
+.card.icon{font-size:46px;text-align:center;margin:8px 0 4px}
+.card.cname{text-align:center;font-weight:800;font-size:17px}
+.card.desc{text-align:center;font-size:13px;margin-top:6px;line-height:1.5}
+.card.rarity{text-align:center;font-size:11px;opacity:.7;margin-top:4px}
+.atk{background:linear-gradient(160deg,#ffe3d3,#ffb59a)}
+.def{background:linear-gradient(160deg,#d9ecff,#9fc8ff)}
+.heal{background:linear-gradient(160deg,#dcffd9,#9fe8a8)}
+.magic{background:linear-gradient(160deg,#f0dcff,#c9a2ff)}
+.log{background:rgba(0,0,0,.35);border-radius:12px;padding:10px 14px;margin-top:16px;height:110px;overflow-y:auto;font-size:14px;line-height:1.7}
+.overlay{position:fixed;inset:0;background:rgba(4,18,32,.82);display:none;align-items:center;justify-content:center;z-index:9}
+.overlay.show{display:flex}
+.panel{background:#fff;color:#223;border-radius:18px;padding:34px 44px;text-align:center;max-width:90vw}
+.panel h2{font-size:30px;margin-bottom:10px}
+.panel p{margin-bottom:18px;line-height:1.7}
+.float{position:fixed;font-weight:900;font-size:26px;pointer-events:none;animation:up 1s forwards;z-index:8;text-shadow:0 2px 4px rgba(0,0,0,.6)}
+@keyframes up{to{transform:translateY(-70px);opacity:0}}
+@media(max-width:640px){.card{width:31vw;height:170px}.card.icon{font-size:34px}h1{font-size:24px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>🏔️ 雪山大冒险 · 卡牌对决</h1>
+<p class="sub">每回合 3 点能量打出卡牌，击败雪山守卫，闯过 3 关登顶！注意看敌人的下一步意图。</p>
+
+<div class="arena">
+<div class="fighter" id="playerBox">
+<div class="face" id="playerFace">🧗</div>
+<div class="name">登山者 · 你</div>
+<div class="bar"><i id="pHpBar"></i></div>
+<div class="stats"><span>❤️ <b id="pHp"></b></span><span>🛡️ 护盾 <b id="pShield"></b></span><span>⚡ 能量 <b id="pEnergy"></b></span></div>
+<div class="intent" id="pStatus">状态良好</div>
+</div>
+
+<div class="mid">
+<div class="round" id="roundInfo">第 1 关</div>
+<div id="turnInfo">回合 1</div>
+<div style="margin:10px 0">牌堆 <b id="deckCount"></b> · 弃牌 <b id="discardCount"></b></div>
+<button id="endTurn">结束回合 ▶</button>
+<div style="margin-top:10px"><button id="restart" style="background:#fff">↺ 重新开始</button></div>
+</div>
+
+<div class="fighter" id="enemyBox">
+<div class="face" id="enemyFace">🐻</div>
+<div class="name" id="enemyName">雪原巨熊</div>
+<div class="bar"><i id="eHpBar"></i></div>
+<div class="stats"><span>❤️ <b id="eHp"></b></span><span>🛡️ 护盾 <b id="eShield"></b></span><span id="ePoison"></span></div>
+<div class="intent" id="eIntent"></div>
+</div>
+</div>
+
+<div class="hand" id="hand"></div>
+<div class="log" id="log"></div>
+</div>
+
+<div class="overlay" id="overlay">
+<div class="panel">
+<h2 id="overTitle"></h2>
+<p id="overText"></p>
+<button id="again">再来一局</button>
+</div>
+</div>
+
+<script>
+'use strict';
+// ---------- 卡牌池 ----------
+const CARDS = [
+{id:'slash', name:'冰镐重击', icon:'⛏️', cost:1, type:'atk', rarity:'普通', desc:'造成 8 点伤害', fn:g=>damageEnemy(8)},
+{id:'slash', name:'冰镐重击', icon:'⛏️', cost:1, type:'atk', rarity:'普通', desc:'造成 8 点伤害', fn:g=>damageEnemy(8)},
+{id:'slash', name:'冰镐重击', icon:'⛏️', cost:1, type:'atk', rarity:'普通', desc:'造成 8 点伤害', fn:g=>damageEnemy(8)},
+{id:'double', name:'连环攀登', icon:'🧗', cost:1, type:'atk', rarity:'普通', desc:'造成 4 点伤害两次', fn:g=>{damageEnemy(4);damageEnemy(4);}},
+{id:'double', name:'连环攀登', icon:'🧗', cost:1, type:'atk', rarity:'普通', desc:'造成 4 点伤害两次', fn:g=>{damageEnemy(4);damageEnemy(4);}},
+{id:'heavy', name:'雪崩冲击', icon:'🌨️', cost:2, type:'atk', rarity:'稀有', desc:'造成 16 点伤害', fn:g=>damageEnemy(16)},
+{id:'heavy', name:'雪崩冲击', icon:'🌨️', cost:2, type:'atk', rarity:'稀有', desc:'造成 16 点伤害', fn:g=>damageEnemy(16)},
+{id:'guard', name:'冰墙防御', icon:'🧊', cost:1, type:'def', rarity:'普通', desc:'获得 9 点护盾', fn:g=>{g.pShield+=9;log('🧊 你筑起冰墙，护盾 +9');}},
+{id:'guard', name:'冰墙防御', icon:'🧊', cost:1, type:'def', rarity:'普通', desc:'获得 9 点护盾', fn:g=>{g.pShield+=9;log('🧊 你筑起冰墙，护盾 +9');}},
+{id:'guard', name:'冰墙防御', icon:'🧊', cost:1, type:'def', rarity:'普通', desc:'获得 9 点护盾', fn:g=>{g.pShield+=9;log('🧊 你筑起冰墙，护盾 +9');}},
+{id:'fort', name:'营地堡垒', icon:'⛺', cost:2, type:'def', rarity:'稀有', desc:'获得 18 点护盾，抽 1 张牌', fn:g=>{g.pShield+=18;draw(1);log('⛺ 营地堡垒建成，护盾 +18 并抽 1 张牌');}},
+{id:'soup', name:'热姜汤', icon:'🍵', cost:1, type:'heal', rarity:'普通', desc:'恢复 10 点生命', fn:g=>heal(10)},
+{id:'soup', name:'热姜汤', icon:'🍵', cost:1, type:'heal', rarity:'普通', desc:'恢复 10 点生命', fn:g=>heal(10)},
+{id:'feast', name:'登山大餐', icon:'🍖', cost:2, type:'heal', rarity:'稀有', desc:'恢复 20 点生命', fn:g=>heal(20)},
+{id:'poison', name:'高原毒雾', icon:'☠️', cost:1, type:'magic', rarity:'稀有', desc:'敌人中毒 4 层（每回合掉血）', fn:g=>{g.ePoison+=4;log('☠️ 敌人中毒 +4 层');}},
+{id:'poison', name:'高原毒雾', icon:'☠️', cost:1, type:'magic', rarity:'稀有', desc:'敌人中毒 4 层（每回合掉血）', fn:g=>{g.ePoison+=4;log('☠️ 敌人中毒 +4 层');}},
+{id:'wind', name:'顺风而行', icon:'🌬️', cost:0, type:'magic', rarity:'稀有', desc:'抽 2 张牌', fn:g=>{draw(2);log('🌬️ 顺风而行，抽 2 张牌');}},
+{id:'energy', name:'氧气瓶', icon:'🫧', cost:0, type:'magic', rarity:'史诗', desc:'能量 +2，抽 1 张牌', fn:g=>{g.energy+=2;draw(1);log('🫧 吸一口氧气，能量 +2');}},
+{id:'meteor', name:'流星坠落', icon:'☄️', cost:3, type:'magic', rarity:'史诗', desc:'造成 30 点伤害！', fn:g=>damageEnemy(30)},
+{id:'rally', name:'山顶呐喊', icon:'📣', cost:1, type:'magic', rarity:'稀有', desc:'本回合所有攻击 +3（叠加）', fn:g=>{g.atkBonus+=3;log('📣 山顶呐喊！本回合攻击 +3');}},
+];
+const ENEMIES = [
+{name:'雪原巨熊', face:'🐻', hp:55, moves:[{k:'atk',v:9,t:'🐾 准备拍击（9 伤害）'},{k:'atk',v:13,t:'💢 准备重拍（13 伤害）'},{k:'def',v:10,t:'🛡️ 准备蜷缩防御（+10 护盾）'}]},
+{name:'冰霜雪怪', face:'👹', hp:80, moves:[{k:'atk',v:12,t:'❄️ 准备冰锥（12 伤害）'},{k:'atk',v:17,t:'🥶 准备极寒吐息（17 伤害）'},{k:'def',v:14,t:'🧊 准备凝结冰甲（+14 护盾）'},{k:'atk',v:8,t:'🌨️ 准备暴风雪连击（8×2 伤害）',hits:2}]},
+{name:'岗什卡雪山之王', face:'👑', hp:115, moves:[{k:'atk',v:15,t:'⚔️ 准备雪刃斩（15 伤害）'},{k:'atk',v:22,t:'💥 准备崩山一击（22 伤害）'},{k:'def',v:18,t:'🏔️ 准备山体护甲（+18 护盾）'},{k:'atk',v:10,t:'🌀 准备旋风三连（10×3 伤害）',hits:3}]},
+];
+
+let g;
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function newGame(){
+g={level:0,turn:1,pHp:70,pMax:70,pShield:0,energy:3,atkBonus:0,
+deck:shuffle([...CARDS]),hand:[],discard:[],over:false};
+startLevel();
+document.getElementById('log').innerHTML='';
+log('🏔️ 登山开始！击败 3 位守卫，登上雪山之巅！');
+draw(5); render();
+}
+function startLevel(){
+const e=ENEMIES[g.level];
+g.eName=e.name; g.eFace=e.face; g.eHp=e.hp; g.eMax=e.hp; g.eShield=0; g.ePoison=0;
+g.intent=e.moves[Math.floor(Math.random()*e.moves.length)];
+}
+function draw(n){
+for(let i=0;i<n;i++){
+if(!g.deck.length){ if(!g.discard.length) return; g.deck=shuffle(g.discard); g.discard=[]; log('🔀 弃牌堆洗回牌堆');}
+if(g.hand.length<10) g.hand.push(g.deck.pop());
+}
+}
+function log(msg){const el=document.getElementById('log');el.innerHTML+=msg+'<br>';el.scrollTop=el.scrollHeight;}
+function floatText(txt,color,boxId){
+const box=document.getElementById(boxId).getBoundingClientRect();
+const s=document.createElement('div');s.className='float';s.textContent=txt;s.style.color=color;
+s.style.left=(box.left+box.width/2-20)+'px';s.style.top=(box.top+40)+'px';
+document.body.appendChild(s);setTimeout(()=>s.remove(),1000);
+}
+function damageEnemy(base){
+const dmg=base+g.atkBonus;
+const blocked=Math.min(g.eShield,dmg); g.eShield-=blocked;
+const real=dmg-blocked; g.eHp-=real;
+document.getElementById('enemyBox').classList.add('hit');
+setTimeout(()=>document.getElementById('enemyBox').classList.remove('hit'),180);
+floatText('-'+real,'#ffd23e','enemyBox');
+log(`⚔️ 你造成 ${dmg} 点伤害${blocked?`（护盾抵挡 ${blocked}）`:''}，敌人剩余 ${Math.max(g.eHp,0)} 生命`);
+}
+function heal(n){const real=Math.min(n,g.pMax-g.pHp);g.pHp+=real;floatText('+'+real,'#7dff8a','playerBox');log(`💚 你恢复 ${real} 点生命`);}
+function playCard(i){
+if(g.over) return;
+const card=g.hand[i];
+if(card.cost>g.energy){log('⚡ 能量不足！');return;}
+g.energy-=card.cost;
+g.hand.splice(i,1); g.discard.push(card);
+log(`🃏 打出`);
+card.fn(g);
+if(g.eHp<=0) return levelClear();
+render();
+}
+function levelClear(){
+if(g.level>=ENEMIES.length-1) return gameOver(true);
+g.level++; g.turn=1; g.energy=3; g.atkBonus=0; g.pShield=0;
+heal(15);
+g.discard.push(...g.hand); g.hand=[];
+startLevel(); draw(5);
+log(`🎉 击败守卫！进入第 ${g.level+1} 关：${g.eName}，恢复 15 点生命`);
+render();
+}
+function endTurn(){
+if(g.over) return;
+g.discard.push(...g.hand); g.hand=[];
+// 毒伤
+if(g.ePoison>0){g.eHp-=g.ePoison;log(`☠️ 中毒发作，敌人损失 ${g.ePoison} 生命`);g.ePoison=Math.max(0,g.ePoison-1);
+if(g.eHp<=0) return levelClear();}
+// 敌人行动
+const m=g.intent;
+if(m.k==='def'){g.eShield+=m.v;log(`🛡️ ${g.eName} 获得 ${m.v} 点护盾`);}
+else{
+const hits=m.hits||1;
+for(let h=0;h<hits;h++){
+const blocked=Math.min(g.pShield,m.v); g.pShield-=blocked;
+const real=m.v-blocked; g.pHp-=real;
+floatText('-'+real,'#ff7b7b','playerBox');
+log(`💥 ${g.eName} 攻击造成 ${m.v} 点伤害${blocked?`（护盾抵挡 ${blocked}）`:''}，你剩余 ${Math.max(g.pHp,0)} 生命`);
+}
+document.getElementById('playerBox').classList.add('hit');
+setTimeout(()=>document.getElementById('playerBox').classList.remove('hit'),180);
+}
+if(g.pHp<=0) return gameOver(false);
+// 新回合
+g.turn++; g.energy=3; g.atkBonus=0; g.pShield=0;
+g.intent=ENEMIES[g.level].moves[Math.floor(Math.random()*ENEMIES[g.level].moves.length)];
+draw(5); render();
+}
+function gameOver(win){
+g.over=true; render();
+document.getElementById('overTitle').textContent=win?'🏆 登顶成功！':'💀 倒在了雪山上';
+document.getElementById('overText').innerHTML=win
+?`你击败了岗什卡雪山之王，成功登顶！<br>剩余生命 ${g.pHp}，总回合 ${g.turn}。`
+:`你在第 ${g.level+1} 关被 ${g.eName} 击败。<br>小技巧：看敌人意图，攻击回合提前上护盾；毒雾和呐喊叠起来很强。`;
+document.getElementById('overlay').classList.add('show');
+}
+function render(){
+document.getElementById('pHp').textContent=`${Math.max(g.pHp,0)}/${g.pMax}`;
+document.getElementById('pHpBar').style.width=Math.max(g.pHp,0)/g.pMax*100+'%';
+document.getElementById('pShield').textContent=g.pShield;
+document.getElementById('pEnergy').textContent=g.energy+'/3';
+document.getElementById('pStatus').textContent=g.atkBonus?`📣 本回合攻击 +${g.atkBonus}`:'状态良好';
+document.getElementById('enemyFace').textContent=g.eFace;
+document.getElementById('enemyName').textContent=g.eName;
+document.getElementById('eHp').textContent=`${Math.max(g.eHp,0)}/${g.eMax}`;
+document.getElementById('eHpBar').style.width=Math.max(g.eHp,0)/g.eMax*100+'%';
+document.getElementById('eShield').textContent=g.eShield;
+document.getElementById('ePoison').textContent=g.ePoison?`☠️ 中毒 ${g.ePoison}`:'';
+document.getElementById('eIntent').textContent='下一步：'+g.intent.t;
+document.getElementById('roundInfo').textContent=`第 ${g.level+1} / 3 关`;
+document.getElementById('turnInfo').textContent=`回合 ${g.turn}`;
+document.getElementById('deckCount').textContent=g.deck.length;
+document.getElementById('discardCount').textContent=g.discard.length;
+document.getElementById('endTurn').disabled=g.over;
+const hand=document.getElementById('hand'); hand.innerHTML='';
+g.hand.forEach((card,i)=>{
+const d=document.createElement('div');
+d.className='card '+card.type+(card.cost>g.energy||g.over?' unplayable':'');
+d.innerHTML=`<div class="cost">${card.cost}</div><div class="icon">${card.icon}</div>
+<div class="cname">${card.name}</div><div class="desc">${card.desc}</div>
+<div class="rarity">${card.rarity}</div>`;
+d.onclick=()=>playCard(i);
+hand.appendChild(d);
+});
+if(!g.hand.length) hand.innerHTML='<p style="align-self:center;opacity:.85">手牌打完了，点「结束回合」</p>';
+}
+document.getElementById('endTurn').onclick=endTurn;
+document.getElementById('restart').onclick=()=>{document.getElementById('overlay').classList.remove('show');newGame();};
+document.getElementById('again').onclick=()=>{document.getElementById('overlay').classList.remove('show');newGame();};
+newGame();
+</script>
+</body>
+</html>
